@@ -1,0 +1,30 @@
+# Environment & Dependencies
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Datasets and Large Binary Checkpoints (>50 MB rule)
+*.pt
+*.pth
+*.h5
+*.pkl
+*.bin
+*.csv
+*.zip
+*.tar.gz
+*.jpg
+*.jpeg
+
+# Ignore all dataset downloads in data/ but keep documentation
+data/*
+!data/README.md
+
+# Checkpoints & Notebook Cache
+.ipynb_checkpoints/
+
+# OS specific files
+.DS_Store
+Thumbs.db
