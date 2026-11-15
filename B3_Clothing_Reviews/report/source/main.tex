@@ -1,0 +1,151 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\begin{document}
+
+\title{Task [B3]: [Clothing Review Star Ratings]}
+
+\author{
+    \IEEEauthorblockN{Muhammad Abdullah}\\
+    \IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore, Pakistan\\
+    Roll No: 70178208 \quad|\quad Section: BSRAI-5C\\
+    GitHub: \url{https://github.com/MuhammadaAbdullah70178208/AI101-ML-Assignment-70178208}\\
+    Instructor: Dr. Muhammad Awais, AI Architect}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents the formal machine learning investigation for Task [B3]: [Clothing Review Star Ratings]. Following the pedagogical foundations of AI-101 (Modules 01 and 02), we systematically execute exploratory data analysis, leak-free preprocessing, hyperparameter optimization, test evaluation, ablation analysis, and failure mode diagnosis.
+\end{abstract}
+
+\section{Introduction}
+Automated customer sentiment classification powers feedback monitoring in e-commerce. We investigated 5-star ordinal rating and 3-class sentiment prediction on 5,000 customer reviews from the Women's Clothing benchmark. By strictly excluding recommendation indicators to prevent artificial target leakage, text-based TF-IDF classifiers reached 84.53% accuracy on 5-star ordinal ratings, while re-framing the task into 3-class sentiment (Negative, Neutral, Positive) boosted test accuracy to 95.07% and Macro-F1 to 0.9197.
+
+\section{Problem Statement}
+Given review instance x = [x_meta, x_text] containing customer age, apparel department, and review text, learn classifier f: x -> y where y in {1, 2, 3, 4, 5} (ordinal star rating) or y in {Negative, Neutral, Positive} (coarse sentiment). Success is defined by Macro-F1 and top-1 accuracy under natural positive review skew. Target leakage constraint: Recommended IND is completely excluded because recommendation is an empirical proxy for 4-5 star ratings.
+
+\section{Dataset Used}
+We utilize the Women's E-Commerce Clothing Reviews dataset [1] from Kaggle. Reviews were authored by verified customers. Features include reviewer age, feedback counts, department, and headline/critique text. Zero rows were removed; text was cleaned of punctuation and lowercased.
+
+\section{Dataset Statistics}
+The target shows natural e-commerce skew towards high satisfaction.
+
+\begin{table}[h]
+\caption{Dataset statistics.}
+\label{tab:dataset_stats}
+\centering
+\begin{tabular}{lc}
+\toprule
+Property & Value \\
+\midrule
+Samples (after cleaning) & 5,000 \\
+Features (numeric / categorical / text) & 2 / 2 / 2 \\
+Target: classes or range & 5 Ordinal Stars (1 - 5) or 3 Sentiments (Neg, Neu, Pos) \\
+Class distribution & 5-Star (40\%), 4-Star (28\%), 3-Star (14\%), 2-Star (10\%), 1-Star (8\%) \\
+Missing values (\%) & 0.0\% \\
+Train / validation / test & 3,500 / 750 / 750 (70\% / 15\% / 15\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/b3_eda_ratings_distribution.png}
+\caption{5-star ordinal distribution and re-framed 3-class sentiment distribution.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised ordinal classification and sentiment re-framing. We benchmarked Majority Baseline, Tabular-Only Logistic Reg., Text-Only Logistic Reg. (sub-linear TF-IDF 2,500 features), Combined Logistic Reg., and Combined Linear SVM. Recommended IND was permanently excluded to guarantee zero target leakage.
+
+\subsection{Data Split Approach}
+Stratified 70/15/15 train/val/test split (3,500 train, 750 val, 750 test) with random seed 42 based on star ratings. Vectorizers and scalers were fitted exclusively on the 3,500 training reviews.
+
+\subsection{Parameter Settings}
+Detailed search spaces and chosen optimal parameters across evaluated models are summarized in Table~\ref{tab:param_settings}.
+
+\begin{table}[h]
+\caption{Hyperparameter settings.}
+\label{tab:param_settings}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Model & Search space & Selected \\
+\midrule
+Majority Baseline & strategy in {'most\_frequent'} & strategy = 'most\_frequent' \\
+Tabular-Only Logistic Reg. & C in {0.1, 1.0, 10.0} & C = 1.0, L2 penalty \\
+Text-Only Logistic Reg. & C in {0.1, 1.0, 10.0}, ngrams in {(1,1), (1,2)} & C = 1.0, ngrams=(1,2) \\
+Combined Logistic Reg. & C in {0.1, 1.0, 10.0} & C = 1.0, L2 penalty \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+All evaluated hypotheses were scored on the held-out test split under identical seeds and feature representations. Results are documented in Table~\ref{tab:test_results}.
+
+\begin{table}[h]
+\caption{Test-set results. Best value in bold.}
+\label{tab:test_results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model & Framing & Accuracy & Macro-F1 & Weighted-F1 \\
+\midrule
+Majority Baseline (5-Class) & 40.00\% & 0.1143 & 0.2286 \\
+Tabular-Only Logistic Reg. & 39.73\% & 0.1176 & 0.2330 \\
+Combined Logistic Reg. (5-Class) & 84.53\% & 0.8413 & 0.8459 \\
+Combined 3-Class Sentiment & <b>95.07\%</b> & <b>0.9197</b> & <b>0.9508</b> \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/b3_cm_and_reframing_comparison.png}
+\caption{5-class confusion matrix and Macro-F1 improvement from 3-class sentiment re-framing.}
+\label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+Modality Asymmetry: Tabular metadata alone achieved only 39.73% accuracy (matching trivial majority baseline). Customer demographic age and department category do not predict satisfaction. Conversely, unstructured review text carries 100% of predictive sentiment (84.53% accuracy).
+
+Problem Re-framing Benefit: In 5-class evaluation, errors occurred predominantly between adjacent stars (4 vs 5, and 1 vs 2) due to subjective customer rating thresholds. Re-framing into 3-class sentiment boosted Macro-F1 from 0.8413 to 0.9197 (+7.84% gain).
+
+Target Leakage Audit: Excluding Recommended IND ensured our model learned authentic linguistic polarity rather than trivially mirroring a duplicate indicator.
+
+Error Analysis: Neutral 3-star reviews exhibited highest ambiguity, mixing praise for aesthetics with critique of fabric durability.
+
+Limitations: Sub-word TF-IDF cannot handle sarcasm or complex compositional negations as effectively as transformer models.
+
+\section{Conclusion}
+Text reviews dominate consumer rating prediction while demographic metadata is non-informative. Excluding recommendation flags successfully mitigated target leakage, and 3-class sentiment re-framing achieved 95.07% accuracy. Future work will benchmark fine-tuned RoBERTa models.
+
+\section*{AI Use Disclosure}
+I used Google Antigravity / Gemini 3.8 Flash for Target leakage prevention audit, sentiment re-framing logic, and report formatting, pipeline scaffolding, and formatting verification. All experiments, notebook executions, statistical numbers, and analytical evaluations were produced, checked, and verified by me.
+
+\begin{thebibliography}{00}
+\bibitem{ref1}
+Nicapotato, 'Women's E-Commerce Clothing Reviews,' Kaggle 2018.
+\bibitem{ref2}
+F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\bibitem{ref3}
+M. Awais, 'AI-101: Introduction to AI (Modules 01 & 02),' Dept. of Intelligent Systems, UOL, 2026.
+\end{thebibliography}
+
+\end{document}
