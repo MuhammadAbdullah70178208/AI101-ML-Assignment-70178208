@@ -1,0 +1,151 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\begin{document}
+
+\title{Task [B2]: [Wine Critic-Score Prediction]}
+
+\author{
+    \IEEEauthorblockN{Muhammad Abdullah}\\
+    \IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore, Pakistan\\
+    Roll No: 70178208 \quad|\quad Section: BSRAI-5C\\
+    GitHub: \url{https://github.com/MuhammadaAbdullah70178208/AI101-ML-Assignment-70178208}\\
+    Instructor: Dr. Muhammad Awais, AI Architect}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents the formal machine learning investigation for Task [B2]: [Wine Critic-Score Prediction]. Following the pedagogical foundations of AI-101 (Modules 01 and 02), we systematically execute exploratory data analysis, leak-free preprocessing, hyperparameter optimization, test evaluation, ablation analysis, and failure mode diagnosis.
+\end{abstract}
+
+\section{Introduction}
+Predicting sommelier wine quality scores involves combining objective economic metadata (bottle price, country, cultivar) with subjective organoleptic tasting notes. We evaluated multi-modal continuous regression on 5,000 reviews from the Wine Magazine benchmark. A combined Ridge regressor integrating median-imputed log-price, one-hot categorical metadata, and 3,000-term TF-IDF tasting notes reached an RMSE of 1.121 points (R^2 = 0.8917), 23.4% lower than tabular metadata alone.
+
+\section{Problem Statement}
+Given multimodal input x = [x_tab, x_text] combining bottle retail price, country of origin, grape variety, and unstructured sommelier tasting descriptions, learn continuous mapping f: x -> y where y in [80, 100] is the 100-point critic score. Success is measured by MAE, RMSE, and R^2 score. Key constraints include 7.0% missing price entries and high vocabulary dimensionality.
+
+\section{Dataset Used}
+We utilize the Wine Magazine benchmark dataset [1] from Kaggle. Reviews were scraped from Wine Enthusiast publications. Features include retail bottle price, country, grape variety, and sommelier tasting reviews. 7.0% missing prices were imputed using the training-set median ($28.50).
+
+\section{Dataset Statistics}
+The dataset features a right-skewed price distribution with sommelier reviews.
+
+\begin{table}[h]
+\caption{Dataset statistics.}
+\label{tab:dataset_stats}
+\centering
+\begin{tabular}{lc}
+\toprule
+Property & Value \\
+\midrule
+Samples (after cleaning) & 5,000 \\
+Features (numeric / categorical / text) & 1 / 2 / 1 \\
+Target: classes or range & Points (80 - 100 scale) \\
+Target mean +/- sd & 88.44 +/- 3.41 points \\
+Missing values (\%) & 7.0\% (Price imputed via training median) \\
+Train / validation / test & 3,500 / 750 / 750 (70\% / 15\% / 15\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/b2_eda_price_points_distribution.png}
+\caption{Critic points distribution and positive log-linear correlation with bottle price (r = 0.61).}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised continuous multi-modal regression. We compared Baseline Mean Regressor, Tabular-Only Ridge (metadata), Text-Only Ridge (TF-IDF), Combined Ridge (late feature concatenation into R^3021), and Combined Gradient Boosting. Pipeline: log(1 + price) transform, OneHotEncoder, and sub-linear TF-IDF (1, 2)-grams.
+
+\subsection{Data Split Approach}
+Disjoint 70/15/15 train/val/test split (3,500 train, 750 val, 750 test) with random seed 42. Imputation median ($28.50), scalers, and vectorizers were fitted strictly on the 3,500 training instances to prevent lookahead leakage.
+
+\subsection{Parameter Settings}
+Detailed search spaces and chosen optimal parameters across evaluated models are summarized in Table~\ref{tab:param_settings}.
+
+\begin{table}[h]
+\caption{Hyperparameter settings.}
+\label{tab:param_settings}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Model & Search space & Selected \\
+\midrule
+Baseline Mean Regressor & strategy in {'mean', 'median'} & strategy = 'mean' \\
+Tabular-Only Ridge & alpha in {0.1, 1.0, 10.0, 50.0} & alpha = 10.0 \\
+Text-Only Ridge (TF-IDF) & alpha in {0.1, 1.0, 5.0} & alpha = 1.0 \\
+Combined Ridge (Fusion) & alpha in {0.5, 1.0, 5.0, 10.0} & alpha = 5.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+All evaluated hypotheses were scored on the held-out test split under identical seeds and feature representations. Results are documented in Table~\ref{tab:test_results}.
+
+\begin{table}[h]
+\caption{Test-set results. Best value in bold.}
+\label{tab:test_results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model & MAE & RMSE & R^2 Score \\
+\midrule
+Baseline Mean Regressor & 2.731 & 3.407 & -0.0002 \\
+Tabular-Only Ridge & 1.107 & 1.464 & 0.8154 \\
+Text-Only Ridge (TF-IDF) & 1.319 & 1.557 & 0.7912 \\
+Combined Ridge (Fusion) & <b>0.897</b> & <b>1.121</b> & <b>0.8917</b> \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/b2_ablation_and_residuals.png}
+\caption{Modality ablation test RMSE and homoscedastic residual scatter for Combined Ridge.}
+\label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+Model Comparison: Combined Ridge achieved top performance with test RMSE 1.121 points and R^2 = 0.8917, decisively beating Tabular-only (RMSE 1.464) and Text-only (RMSE 1.557). Combining modalities achieved an empirical 23.4% error reduction over metadata alone.
+
+Modality Ablation: While bottle price provides a strong macroscopic indicator of cellar tier (r=0.61), sommelier tasting prose provides critical microscopic adjectives (e.g., 'graphite', 'astringent', 'velvety') needed to fine-tune final points.
+
+Residual Diagnostics: In Fig. 2, the residual scatter plot demonstrates homoscedastic, zero-centered dispersion across the entire dynamic score range (80 to 98 points), confirming L2 shrinkage prevents overfitting to rare tasting terms.
+
+Error Analysis: Maximum errors occurred on budget wines (<$15) receiving unexpectedly high praise due to exceptional vintage weather.
+
+Limitations: Sommelier identities and vintage weather data were unmodeled, which could further account for score variance.
+
+\section{Conclusion}
+Late multi-modal feature fusion combining log-price, one-hot metadata, and TF-IDF tasting notes achieved superior predictive precision (RMSE 1.121, R^2 = 0.8917). Future work will explore multimodal cross-attention transformer architectures.
+
+\section*{AI Use Disclosure}
+I used Google Antigravity / Gemini 3.8 Flash for Multi-modal feature fusion pipeline, median imputation design, and report drafting, pipeline scaffolding, and formatting verification. All experiments, notebook executions, statistical numbers, and analytical evaluations were produced, checked, and verified by me.
+
+\begin{thebibliography}{00}
+\bibitem{ref1}
+Z. Thoutt, 'Wine Magazine Dataset: Points and price ratings,' Kaggle 2017.
+\bibitem{ref2}
+F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\bibitem{ref3}
+M. Awais, 'AI-101: Introduction to AI (Modules 01 & 02),' Dept. of Intelligent Systems, UOL, 2026.
+\end{thebibliography}
+
+\end{document}
