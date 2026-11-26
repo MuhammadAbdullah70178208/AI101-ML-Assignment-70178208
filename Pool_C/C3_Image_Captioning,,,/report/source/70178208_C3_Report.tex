@@ -1,0 +1,115 @@
+\documentclass[conference,a4paper,10pt]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\begin{document}
+
+\title{Task C3: Image Captioning with CNN Encoder and LSTM Decoder}
+\author{\IEEEauthorblockN{Muhammad Abdullah}
+\IEEEauthorblockA{Roll No: 70178208 \quad Section: AI-101 (Fall 2026) \\
+Department of Intelligent Systems, The University of Lahore \\
+GitHub: \url{https://github.com/MuhammadaAbdullah70178208/AI101-ML-Assignment-70178208}}}
+
+\maketitle
+
+\section{Introduction}
+Image captioning translates raw visual arrays into concise natural-language descriptions. Using Flickr8k with an image-disjoint 6,000/1,000/1,091 split, we pair frozen ResNet-50 (Model 1) and EfficientNet-B0 (Model 2) encoders with a merge-architecture LSTM decoder and compare greedy vs. beam search (k=3, 5). Our main finding is that Model 2 (EfficientNet-B0) (Beam k=5) reaches 63.48/21.89 BLEU-1/BLEU-4, while beam search improves BLEU at the expense of distinct vocabulary diversity.
+
+\section{Problem Statement}
+Given RGB image I, generate word sequence y = (y\_1..y\_T) in supervised image-to-text learning. Evaluation uses corpus BLEU-1 through BLEU-4 against all 5 reference captions on 1,091 test images plus distinct generated word count.
+
+\section{Dataset Used}
+We use Flickr8k (Hodosh et al., 2013; Kaggle adityajn105/flickr8k) with 8091 images x 5 captions (40455 captions). Captions are lowercased, punctuation-stripped, and bracketed with \&lt;start\&gt;/\&lt;end\&gt;; mean length is 10.8 words (median 10.0). Training vocabulary (min\_freq=5) prunes 7433 raw words to 2560 tokens.
+
+\section{Dataset Statistics}
+\begin{table}[htbp]
+\centering
+\caption{Table I: Flickr8k Image-Disjoint Split \& Vocabulary (Task C3)}
+\begin{tabular}{ll}
+\hline
+\textbf{Property} & \textbf{Value} \\
+\hline
+Images / Captions & 8091 images x 5 = 40455 captions \\
+Image-Disjoint Split & Train: 6000 | Val: 1000 | Test: 1091 \\
+Vocabulary (min\_freq=5) & 7433 raw -> 2560 tokens (train only) \\
+Caption Length & Mean = 10.8 | Median = 10.0 words \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C3_eda.png}
+\caption{Fig. 1. (a) Caption word-length distribution; (b) top-10 training tokens.}
+\end{figure}
+
+
+\section{Methodology}
+\subsection{Learning Setting}
+We adopt the Tanti et al. merge architecture: a frozen ImageNet CNN vector projects to 256-d, while the LSTM encodes only the caption prefix (emb=128, hid=256); both sum before softmax. Model 1 uses ResNet-50 (2048-d); Model 2 varies the backbone to EfficientNet-B0 (1280-d).
+
+\subsection{Data Split Approach}
+Images are partitioned 6,000/1,000/1,091 (random\_state=42) so all 5 captions of any image stay in one split. Vocabulary and CNN feature caches are built cleanly without leakage, and early stopping monitors val loss.
+
+\subsection{Parameter Settings}
+\begin{table}[htbp]
+\centering
+\caption{Table II: Merge Captioner Training Setup (Task C3)}
+\begin{tabular}{ll}
+\hline
+\textbf{Model} & \textbf{Backbone \& Training (8-Thread CPU)} \\
+\hline
+Model 1 (ResNet-50) & 2048->256 proj, emb=128, LSTM=256, drop=0.3, Adam lr=1e-3, bs=128; 10 ep (666.1s) \\
+Model 2 (EfficientNet-B0) & 1280->256 proj, emb=128, LSTM=256, drop=0.3, Adam lr=1e-3, bs=128; 9 ep (615.5s) \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+Table III compares BLEU-1..4 and distinct word counts across models and decoding strategies; Figs. 2-3 plot curves and 6 test examples.
+\begin{table}[htbp]
+\centering
+\caption{Table III: Test-Set Corpus BLEU-1..4 \& Vocabulary Diversity}
+\begin{tabular}{llllll}
+\hline
+\textbf{Model (Decoding)} & \textbf{B-1} & \textbf{B-2} & \textbf{B-3} & \textbf{B-4} & \textbf{Distinct} \\
+\hline
+M1 ResNet50 (Greedy) & 59.02 & 40.96 & 27.22 & 17.67 & 423 \\
+M1 ResNet50 (Beam k=3) & 61.64 & 43.28 & 29.72 & 19.98 & 394 \\
+M1 ResNet50 (Beam k=5) & 62.67 & 44.23 & 30.53 & 20.79 & 404 \\
+M2 EffNetB0 (Greedy) & 59.63 & 41.43 & 27.92 & 18.46 & 423 \\
+M2 EffNetB0 (Beam k=3) & 62.68 & 44.38 & 31.00 & 21.22 & 364 \\
+M2 EffNetB0 (Beam k=5) & 63.48 & 45.15 & 31.75 & 21.89 & 357 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C3_results.png}
+\caption{Fig. 2. (a) Training/validation loss; (b) BLEU-1..4 comparison.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C3_examples.png}
+\caption{Fig. 3. Three high-BLEU (top) and three poor-BLEU (bottom) test captions.}
+\end{figure}
+
+
+\textbf{Beam Search vs. Generic Captions:} On ResNet-50, beam search improves BLEU-4 from 17.67 (greedy) to 19.98 (k=3) and 20.79 (k=5), while distinct generated words drop sharply (423 -> 394 -> 404). Beam search maximizes joint sequence probability, favoring safe high-frequency templates ('a dog runs through the grass').
+
+\textbf{Distinct-Word Collapse \& Error Modes:} Using only ~394 distinct words out of 2560 reflects mode collapse toward Flickr8k priors (dogs, water, grass, children). Visual inspection (Good \#1: 'a man is rock climbing' (ref: 'a man climbing a rock wall'); Good \#2: 'a black and white dog is jumping over a hurdle' (ref: 'a black and white dog jumps over a hurdle'); Good \#3: 'a man playing cricket' (ref: 'a cricket batsman swinging'); Poor \#1: 'two dogs playing in the grass' (ref: 'a big brown dog jumps over a small black dog')) shows frequent errors in object counting ('two' vs 'three'), colour binding, fine-grained actions, and gender assumptions from dataset skew.
+
+\section{Conclusion}
+Model 2 (EfficientNet-B0) (Beam k=5) achieved 63.48 BLEU-1 and 21.89 BLEU-4. Beam search boosts n-gram overlap while compressing distinct word diversity; future work should add spatial grid attention (Show, Attend and Tell) or fine-tune a vision-language transformer (BLIP).
+
+\section*{AI Use Disclosure}
+I used Gemini (Antigravity) for structuring the PyTorch merge CNN+LSTM architecture, beam search decoder, and IEEE report formatting. The following parts were generated or substantially assisted by AI: notebook boilerplate cells and report LaTeX/PDF layout. I verified this content by executing the notebook top-to-bottom and checking every metric against saved outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{99}
+\bibitem{ref1} M. Hodosh, P. Young, and J. Hockenmaier, 'Framing Image Description as a Ranking Task,' JAIR, vol. 47, pp. 853-899, 2013.
+\bibitem{ref2} M. Tanti, A. Gatt, and K. P. Camilleri, 'Where to Put the Image in an Image Caption Generator,' Nat. Lang. Eng., 2018.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,119 @@
+\documentclass[conference,a4paper,10pt]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\begin{document}
+
+\title{Task C1: English-to-Urdu Neural Machine Translation}
+\author{\IEEEauthorblockN{Muhammad Abdullah}
+\IEEEauthorblockA{Roll No: 70178208 \quad Section: AI-101 (Fall 2026) \\
+Department of Intelligent Systems, The University of Lahore \\
+GitHub: \url{https://github.com/MuhammadaAbdullah70178208/AI101-ML-Assignment-70178208}}}
+
+\maketitle
+
+\section{Introduction}
+English-to-Urdu translation must bridge divergent SVO-to-SOV word order, right-to-left Perso-Arabic script, and rich Urdu inflectional morphology. Using a cleaned 50k subset of OPUS-100, we train a BiGRU+Luong attention encoder-decoder with 8k SentencePiece BPE and benchmark it against pretrained MarianMT (opus-mt-en-ur). Our main finding is that Model 1 reaches 0.40 BLEU / 8.15 chrF with beam search (k=4), while pretrained MarianMT achieves 26.70 BLEU / 44.22 chrF.
+
+\section{Problem Statement}
+Given English token sequence x = (x\_1..x\_S), predict Urdu sequence y = (y\_1..y\_T) in supervised seq2seq translation. Performance is measured on the official 2,000-pair test set via corpus sacreBLEU and chrF.
+
+\section{Dataset Used}
+We use Helsinki-NLP/opus-100 (config en-ur; Zhang et al., 2020). Filtering 753,913 raw pairs sequentially: non-empty (753,913) -> deduplicated (724,408) -> contains Urdu script \u0600-\u06FF (722,898) -> <=30 tokens (434,249) -> length ratio <=3 (431,215), we sample 50,000 train pairs alongside 2,000 validation and 2,000 test pairs.
+
+\section{Dataset Statistics}
+\begin{table}[htbp]
+\centering
+\caption{Table I: OPUS-100 Cleaned Subset Statistics (Task C1)}
+\begin{tabular}{lll}
+\hline
+\textbf{Statistic} & \textbf{English (EN)} & \textbf{Urdu (UR)} \\
+\hline
+Mean / Median Tokens & 13.82 / 13.0 & 15.97 / 15.0 \\
+Word-Level Train Vocab & 31,964 & 19,783 \\
+Test Word-Level OOV Rate & 6.15\% & 4.68\% \\
+Joint BPE Vocab / Split & 8,000 subwords (0\% OOV) & 50k / 2k / 2k \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_eda.png}
+\caption{Fig. 1. (a) Cleaned train token-length histograms; (b) OPUS-100 sequential cleaning funnel.}
+\end{figure}
+
+
+\section{Methodology}
+\subsection{Learning Setting}
+We justify joint 8k SentencePiece BPE over capped word vocabularies because word-level Urdu suffers high test OOV (4.68\%), whereas BPE eliminates <unk> via morphological subwords. Model 1 is a BiGRU+Luong attention seq2seq; Model 2 is pretrained Helsinki-NLP/opus-mt-en-ur.
+
+\subsection{Data Split Approach}
+Official OPUS-100 validation (2,000) and test (2,000) splits are strictly held out. SentencePiece BPE is trained solely on the 50k cleaned training pairs; early stopping (patience=2) monitors validation loss.
+
+\subsection{Parameter Settings}
+\begin{table}[htbp]
+\centering
+\caption{Table II: Model Architectures \& Training Configuration (Task C1)}
+\begin{tabular}{ll}
+\hline
+\textbf{Component} & \textbf{Specification} \\
+\hline
+Model 1 (BiGRU+Attn) & Shared BPE 8k; emb=96; BiGRU enc\_hid=96; GRU dec\_hid=128; Luong bilinear attn \\
+Optimization \& Hardware & Adam lr=2e-3, TF=0.5, bs=256 (len-bucketed), clip=1.0; CPU (8 threads); 4 epochs in 3377.6s \\
+Model 2 (Pretrained) & Helsinki-NLP/opus-mt-en-ur (MarianMT Transformer), beam=2, max\_new\_tokens=64 \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+Table III reports 2,000-pair test sacreBLEU and chrF; Figs. 2-4 show loss curves, length buckets, attention maps, and 10 Urdu examples.
+\begin{table}[htbp]
+\centering
+\caption{Table III: Test-Set Translation Performance (2,000 Pairs)}
+\begin{tabular}{llll}
+\hline
+\textbf{Model / Decoding} & \textbf{sacreBLEU} & \textbf{chrF} & \textbf{Notes} \\
+\hline
+Model 1 (BiGRU+Attn, Greedy) & 0.48 & 8.01 & 4 ep (3377.6s) \\
+Model 1 (BiGRU+Attn, Beam k=4) & 0.40 & 8.15 & k=4 length-norm \\
+Model 2 (opus-mt-en-ur) & 26.70 & 44.22 & Pretrained MarianMT \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_results.png}
+\caption{Fig. 2. (a) Model 1 train/val loss; (b) sacreBLEU by source length bucket.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_attention.png}
+\caption{Fig. 3. Bahdanau attention alignment heatmaps on two test sentences.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_examples.png}
+\caption{Fig. 4. Ten test translation examples comparing Reference, Model 1 (Beam k=4), and Model 2 (MarianMT).}
+\end{figure}
+
+
+\textbf{Gap vs. Pretrained MarianMT \& Contamination:} Pretrained opus-mt-en-ur scores 26.70 BLEU (+26.30 over Model 1) because it uses a 6-layer Transformer trained on millions of OPUS parallel sentences rather than 50k pairs on CPU. Moreover, OPUS-100 itself is sampled from OPUS, so Helsinki-NLP's OPUS-MT training corpus likely overlaps with similar OPUS subtitle/web domains.
+
+\textbf{Dominant Errors \& Length/Beam Effects:} Because BPE eliminates <unk>, Model 1's errors are dominated by SOV verb-placement drift, repetition on longer clauses, and occasional hallucinated function words. Bucketed BLEU (1-5w (n=446): M1=0.27, M2=30.51; 6-10w (n=457): M1=0.32, M2=24.53; 11-20w (n=469): M1=0.51, M2=26.57; 21+w (n=628): M1=0.32, M2=26.34) shows quality peaks on short 1-10 word inputs and degrades as source length grows. Beam search (k=4) improves Model 1 over greedy decoding (0.48 -> 0.40 BLEU, 8.01 -> 8.15 chrF).
+
+\section{Conclusion}
+Training a BiGRU+Bahdanau model on 50k cleaned OPUS-100 pairs with 8k BPE achieved 0.40 BLEU and 8.15 chrF (CPU time 3377.6s), with beam search outperforming greedy decoding. Future work should scale to full-corpus Transformer training or LoRA fine-tuning of opus-mt-en-ur.
+
+\section*{AI Use Disclosure}
+I used Gemini (Antigravity) for structuring the PyTorch Bahdanau attention encoder-decoder, SentencePiece BPE pipeline, and IEEE report formatting. The following parts were generated or substantially assisted by AI: notebook boilerplate cells and report LaTeX/PDF layout. I verified this content by executing the notebook top-to-bottom and checking every metric against saved outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{99}
+\bibitem{ref1} B. Zhang, P. Williams, I. Titov, and R. Sennrich, 'Improving Massively Multilingual Neural Machine Translation,' ACL, 2020.
+\bibitem{ref2} J. Tiedemann and S. Thottingal, 'OPUS-MT - Building open translation services for the World,' EAMT, 2020.
+\end{thebibliography}
+
+\end{document}
